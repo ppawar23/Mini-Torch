@@ -30,14 +30,13 @@ class Conv2d(Module):
         self.x = None
 
     def forward(self, x):
+        # Reshape flat input (B, C*H*W) → (B, C, H, W)
         if x.ndim == 2:
             side = int(np.sqrt(x.shape[1] // self.in_channels))
             x = x.reshape(x.shape[0], self.in_channels, side, side)
-        elif x.ndim == 3:
-            B = x.shape[0] // self.in_channels
-            x = x.reshape(B, self.in_channels, x.shape[1], x.shape[2])
         self.x = x
         B, C_in, H, W = x.shape
+        K = self.kernel_size
         K = self.kernel_size
         H_out = H - K + 1
         W_out = W - K + 1
