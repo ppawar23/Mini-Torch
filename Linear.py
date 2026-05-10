@@ -4,11 +4,10 @@ from Module import Module
 
 class Linear(Module):
     """
-    A fully connected linear layer: y = x @ W.T + b
+    A fully connected linear layer: y = x @ W + b
 
     Stores parameter gradients during backward() for Optimizer-based updates.
-
-    Note: Updated this one for optimizer based updates
+    Uses batch-first, row-vector notation per the Mini-Torch framework spec.
     """
 
     def __init__(self, in_features, out_features):
@@ -18,8 +17,9 @@ class Linear(Module):
             out_features (int): Number of output neurons (e.g., 10 for digits).
         """
         super().__init__()
-        scale = np.sqrt(1.0 / in_features)
-        self.W = (np.random.randn(out_features, in_features).astype(np.float32) * scale)
+        # He Initialization
+        self.W = (np.random.randn(in_features, out_features).astype(np.float32)
+                  * np.sqrt(2.0 / in_features))
         self.b = np.zeros((1, out_features), dtype=np.float32)
         self.x = None
         self.dW = np.zeros_like(self.W)
@@ -28,7 +28,7 @@ class Linear(Module):
 
     def forward(self, x):
         """
-        Forward pass: y = x @ W.T + b (batch-first notation).
+        Forward pass: y = x @ W + b (batch-first, row-vector notation).
 
         Args:
             x (numpy.ndarray): Shape (batch_size, in_features).
@@ -36,22 +36,22 @@ class Linear(Module):
             numpy.ndarray: Shape (batch_size, out_features).
         """
         self.x = x
-        return x @ self.W.T + self.b
+        return x @ self.W + self.b
     # end method
 
-    def backward(self, error):
+    def backward(self, grad_output):
         """
         Backward pass for a linear layer.
 
         Args:
-            error (numpy.ndarray): Gradient w.r.t. output,
-                                   shape (batch_size, out_features).
+            grad_output (numpy.ndarray): Gradient w.r.t. output,
+                                         shape (batch_size, out_features).
         Returns:
             numpy.ndarray: Gradient w.r.t. input (for deeper networks).
         """
-        self.dW = error.T @ self.x
-        self.db = np.sum(error, axis=0, keepdims=True)
-        return error @ self.W
+        self.dW = self.x.T @ grad_output
+        self.db = np.sum(grad_output, axis=0, keepdims=True)
+        return grad_output @ self.W.T
     # end method
     #added these lines
     def zero_grad(self):
