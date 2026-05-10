@@ -60,7 +60,7 @@ class DataLoader:
             # end for
             
             # Stack the individual samples into unified row-vector NumPy arrays
-            yield np.vstack(batch_x), np.vstack(batch_y)
+            yield np.stack(batch_x), np.vstack(batch_y)
         # end for
     # end method
 
