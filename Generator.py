@@ -1,4 +1,5 @@
 from Module import Module
+from gan_init import dcgan_init as _dcgan_init
 from Sequential import Sequential
 from Linear import Linear
 from Reshape import Reshape
@@ -42,6 +43,7 @@ class Generator(Module):
             ConvTranspose2d(ngf, nc, kernel_size=4, stride=2, padding=1),           # 32 -> 64
             Tanh(),
         ])
+        _dcgan_init(self.net)
 
     def forward(self, x):
         return self.net.forward(x)

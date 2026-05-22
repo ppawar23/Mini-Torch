@@ -1,4 +1,5 @@
 from Module import Module
+from gan_init import dcgan_init as _dcgan_init
 from Sequential import Sequential
 from Conv2d import Conv2d
 from BatchNorm2d import BatchNorm2d
@@ -40,6 +41,7 @@ class Discriminator(Module):
             Flatten(),
             Linear(ndf * 8 * 4 * 4, 1),
         ])
+        _dcgan_init(self.net)
 
     def forward(self, x):
         return self.net.forward(x)

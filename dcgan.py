@@ -110,8 +110,11 @@ def train(args):
             z = to_device(np.random.randn(B, args.nz).astype(np.float32))
             fake = generator.forward(z)               # treated as a constant here
             x_d = xp.concatenate([real, fake], axis=0)
+            # One-sided label smoothing: real target 0.9 (not 1.0) keeps the
+            # discriminator from becoming over-confident and saturating.
             targets_d = xp.concatenate(
-                [xp.ones((B, 1), xp.float32), xp.zeros((B, 1), xp.float32)], axis=0
+                [xp.full((B, 1), 0.9, xp.float32), xp.zeros((B, 1), xp.float32)],
+                axis=0,
             )
 
             discriminator.zero_grad()
