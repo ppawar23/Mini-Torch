@@ -34,9 +34,22 @@ from RMSprop import RMSprop
 from BCEWithLogitsLoss import BCEWithLogitsLoss
 
 
+def sample_diversity(fake):
+    """
+    Mean per-pixel standard deviation across the generated batch -- a simple
+    quantitative proxy for mode collapse. A healthy generator maps different
+    latent vectors to different images (high value); a collapsed one maps them
+    all to the same image (value near 0).
+    """
+    return float(fake.std(axis=0).mean())
+
+
 def save_sample_grid(generator, fixed_z, path, grid=5):
-    """Generate images from the fixed noise buffer and save them as a grid."""
+    """Generate images from the fixed noise buffer and save them as a grid.
+
+    Returns the sample-diversity score (see sample_diversity)."""
     fake = to_cpu(generator.forward(fixed_z))      # (N, C, H, W) in [-1, 1]
+    diversity = sample_diversity(fake)
     fake = np.clip((fake + 1.0) / 2.0, 0.0, 1.0)   # de-normalize to [0, 1]
 
     fig, axes = plt.subplots(grid, grid, figsize=(grid, grid))
@@ -50,6 +63,7 @@ def save_sample_grid(generator, fixed_z, path, grid=5):
     plt.subplots_adjust(wspace=0.05, hspace=0.05)
     plt.savefig(path, dpi=120, bbox_inches="tight")
     plt.close(fig)
+    return diversity
 
 
 def save_loss_plot(history, path):
@@ -102,6 +116,11 @@ def train(args):
         t0 = time.time()
         d_running, g_running, n_batches = 0.0, 0.0, 0
 
+        # Instance noise: blur the real/fake boundary so the discriminator
+        # cannot saturate and keeps giving the generator a usable gradient.
+        # Decays linearly to zero over the first half of training.
+        noise_std = args.inst_noise * max(0.0, 1.0 - (epoch - 1) / max(1.0, args.epochs * 0.5))
+
         for real_x, _ in loader:
             real = to_device(real_x.astype(np.float32))
             B = real.shape[0]
@@ -110,6 +129,8 @@ def train(args):
             z = to_device(np.random.randn(B, args.nz).astype(np.float32))
             fake = generator.forward(z)               # treated as a constant here
             x_d = xp.concatenate([real, fake], axis=0)
+            if noise_std > 0:
+                x_d = x_d + noise_std * xp.random.randn(*x_d.shape).astype(xp.float32)
             # One-sided label smoothing: real target 0.9 (not 1.0) keeps the
             # discriminator from becoming over-confident and saturating.
             targets_d = xp.concatenate(
@@ -126,7 +147,10 @@ def train(args):
             # ---- Train the Generator (Discriminator frozen) ----------------
             z2 = to_device(np.random.randn(B, args.nz).astype(np.float32))
             fake2 = generator.forward(z2)
-            logits_g = discriminator.forward(fake2)
+            d_in = fake2
+            if noise_std > 0:
+                d_in = fake2 + noise_std * xp.random.randn(*fake2.shape).astype(xp.float32)
+            logits_g = discriminator.forward(d_in)
             # Generator wins when D labels its fakes as real (target = 1).
             g_loss = criterion.forward(logits_g, xp.ones((B, 1), xp.float32))
 
@@ -148,7 +172,8 @@ def train(args):
 
         if epoch % args.sample_every == 0 or epoch == args.epochs:
             grid_path = os.path.join(args.out_dir, f"samples_epoch_{epoch:03d}.png")
-            save_sample_grid(generator, fixed_z, grid_path)
+            div = save_sample_grid(generator, fixed_z, grid_path)
+            print(f"   saved {os.path.basename(grid_path)}  (sample diversity={div:.4f})")
 
     # Persist the training curves.
     with open(os.path.join(args.out_dir, "loss_history.csv"), "w", newline="") as fh:
@@ -172,6 +197,9 @@ def build_parser():
     p.add_argument("--epochs", type=int, default=50)
     p.add_argument("--lr", type=float, default=2e-4)
     p.add_argument("--nz", type=int, default=100)
+    p.add_argument("--inst-noise", type=float, default=0.1,
+                   help="initial std of instance noise added to D inputs "
+                        "(decays to 0 over the first half of training; 0 disables)")
     p.add_argument("--sample-every", type=int, default=5)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--smoke", action="store_true",

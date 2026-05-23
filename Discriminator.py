@@ -14,10 +14,15 @@ class Discriminator(Module):
     64x64 RGB image to a single real-valued logit (real vs. fake).
 
     Each Conv2d uses stride 2 to halve the spatial size (64 -> 32 -> 16 -> 8
-    -> 4) while increasing channel depth, with LeakyReLU activations and
-    BatchNorm (except after the first layer, per the DCGAN recipe). A flatten
+    -> 4) while increasing channel depth, with LeakyReLU activations. A flatten
     plus a single Linear produces the scalar logit consumed by
     BCEWithLogitsLoss -- there is no fully connected feature extractor.
+
+    BatchNorm is deliberately omitted here: the adversarial loop feeds the
+    discriminator a mixed real+fake batch when training D but a fake-only batch
+    when training G, and per-batch BatchNorm statistics would differ between the
+    two, giving the generator an inconsistent (and in practice collapse-inducing)
+    gradient. A BatchNorm-free discriminator scores each image independently.
     """
 
     def __init__(self, ndf=64, nc=3):
@@ -27,15 +32,12 @@ class Discriminator(Module):
             LeakyReLU(0.2),
 
             Conv2d(ndf, ndf * 2, kernel_size=4, stride=2, padding=1),   # 32 -> 16
-            BatchNorm2d(ndf * 2),
             LeakyReLU(0.2),
 
             Conv2d(ndf * 2, ndf * 4, kernel_size=4, stride=2, padding=1),  # 16 -> 8
-            BatchNorm2d(ndf * 4),
             LeakyReLU(0.2),
 
             Conv2d(ndf * 4, ndf * 8, kernel_size=4, stride=2, padding=1),  # 8 -> 4
-            BatchNorm2d(ndf * 8),
             LeakyReLU(0.2),
 
             Flatten(),
