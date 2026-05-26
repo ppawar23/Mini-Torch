@@ -1,0 +1,6 @@
+numpy>=2.0,<2.6
+matplotlib>=3.9
+
+# Optional: GPU training via CuPy. Install the wheel matching your CUDA
+# toolkit (e.g. cupy-cuda12x for CUDA 12, cupy-cuda13x for CUDA 13).
+# cupy-cuda13x

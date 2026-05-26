@@ -15,16 +15,16 @@ from Sequential import Sequential
 
 class TestSGD(unittest.TestCase):
     def test_step_updates_parameters(self):
-        layer = Linear(in_features=2, out_features=1)
-        layer.W[...] = np.array([[1.0, -2.0]], dtype=np.float32)
+        layer = Linear(in_features=2, out_features=1)  # W shape (in, out) = (2, 1)
+        layer.W[...] = np.array([[1.0], [-2.0]], dtype=np.float32)
         layer.b[...] = np.array([[0.5]], dtype=np.float32)
-        layer.dW[...] = np.array([[0.2, -0.4]], dtype=np.float32)
+        layer.dW[...] = np.array([[0.2], [-0.4]], dtype=np.float32)
         layer.db[...] = np.array([[0.1]], dtype=np.float32)
 
         opt = SGD(modules=[layer], lr=0.5)
         opt.step()
 
-        expected_W = np.array([[0.9, -1.8]], dtype=np.float32)
+        expected_W = np.array([[0.9], [-1.8]], dtype=np.float32)
         expected_b = np.array([[0.45]], dtype=np.float32)
 
         np.testing.assert_allclose(layer.W, expected_W, rtol=1e-6, atol=1e-6)

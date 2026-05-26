@@ -1,4 +1,4 @@
-import numpy as np
+from backend import xp as np
 from Activation import Activation
 
 
